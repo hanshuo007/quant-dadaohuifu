@@ -9,6 +9,11 @@ function stdev(values) {
 }
 const clip = (x,a=-1,b=1) => Math.max(a,Math.min(x,b));
 const day = iso => iso.slice(0,10);
+// Date.parse truncates microseconds. Never backdate a score across the closing instant.
+function firstMillisecond(iso){
+  const fraction=/\.(\d{3})(\d+)/.exec(iso);
+  return Date.parse(iso)+(fraction&&/[1-9]/.test(fraction[2])?1:0);
+}
 function volatility(prices,window) {
   const p=prices.slice(-window-1);
   return stdev(p.slice(1).map((v,i)=>v/p[i]-1));
@@ -70,8 +75,9 @@ function runTest(source,cfg,name,start,end) {
     const fill=order?atOpen(order,bar,account,cfg):null;
     const t=Date.parse(bar.closed_at);
     const news=source.signals.filter(n=>{
-      const age=t-Date.parse(n.available_at);
-      return n.symbol===bar.symbol && age>=0 && age<=cfg.news_hours*3600000;
+      const age=t-Date.parse(n.published_at);
+      return n.symbol===bar.symbol && firstMillisecond(n.available_at)<=t &&
+        age>=0 && age<=cfg.news_hours*3600000;
     });
     news.forEach(n=>used.add(n));
     const confidence=total(news.map(n=>n.analysis.confidence));
@@ -100,8 +106,10 @@ function runTest(source,cfg,name,start,end) {
       signal:{...signal,symbol:bar.symbol},risk:{target,drawdown,annual_vol,halted,alerts,order}});
   }
   if(!samples.length)throw Error("所选日期内没有交易日，请重新选择。");
-  return {kind:"backtest",symbol:"DEMO",strategy:name,samples,settings:cfg,signals:[...used],metrics:metrics(samples,cfg)};
+  return {kind:"backtest",symbol:source.symbol,strategy:name,samples,settings:cfg,signals:[...used],
+    data_source:source.provider, adjustment:source.adjustment, metrics:metrics(samples,cfg)};
 }
+if(typeof module!=="undefined" && module.exports)module.exports={runTest};
 function metrics(data,cfg) {
   const ending=data.at(-1).equity, fills=data.map(s=>s.fill).filter(Boolean);
   const returns=data.map((s,i)=>s.equity/(i?data[i-1].equity:cfg.initial_cash)-1);
