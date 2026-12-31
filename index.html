@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f5f6fa">
+<meta name="description" content="Vector 量化研究台。通过合成行情在浏览器本地回测自适应 PID、双均线和 AI 混合策略。">
+<title>Vector · 量化研究台</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="plotly.js"></script>
+<script defer src="engine.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap top">
+<a href="#overview" class="brand"><img src="mark.svg" alt="" width="33" height="33">Vector</a>
+<nav aria-label="工作区">
+<a href="#overview">组合总览</a>
+<a href="#lab">回测实验室</a>
+<a href="#control">控制遥测</a>
+<a href="#news">AI 资讯</a>
+</nav>
+<span class="safe"><i></i>浏览器模拟 · 合成数据</span>
+</div></header>
+<main class="wrap">
+<div id="loading" class="panel" role="status">正在读取合成行情…</div>
+<div id="workspace" hidden>
+<div class="heading">
+<div><h1>组合总览</h1><p id="subtitle"></p></div>
+<div class="tools">
+<button id="replay"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></svg><span>回放交易</span></button>
+<button id="last" hidden>跳至期末</button>
+<a href="#lab" id="toLab" class="primary"><svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>调整策略</a>
+<button id="download" hidden><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>导出回测 JSON</button>
+</div></div>
+
+<section id="overview" hidden>
+<div id="replayTrack" hidden><div></div></div>
+<div id="headline" class="cards"></div>
+<div class="split">
+<article class="panel"><div class="row"><h2>账户权益</h2><div class="tabs" id="ranges"><button data-n="21">1 月</button><button data-n="63">3 月</button><button data-n="126">半年</button><button data-n="0" aria-pressed="true">全部</button></div></div>
+<div id="overviewCurve" class="chart"></div></article>
+<article class="panel position" id="position"></article>
+<article class="panel"><div class="row"><h2>模拟成交</h2><span id="count" class="quiet"></span></div><div id="trades"></div></article>
+<article class="panel"><div class="row"><h2>风控记录</h2><span class="quiet" id="eventCount"></span></div><div id="alerts"></div></article>
+</div>
+</section>
+<section id="lab" hidden>
+<article class="panel">
+<form id="parameters">
+<div class="row"><h2>回测参数</h2><button type="button" id="reset" class="text">恢复默认值</button></div>
+<div class="fields">
+<label>策略<select id="strategy"><option value="pid">自适应 PID</option><option value="ma">双均线</option><option value="hybrid">AI 混合策略</option></select></label>
+<label>起始日期<input type="date" id="start" required></label>
+<label>结束日期<input type="date" id="end" required></label>
+<label>初始资金 / USD<input id="initial_cash" type="number" min="1" max="1000000000000" step="any" required></label>
+</div>
+<div class="fields" id="params"></div>
+<details open><summary>风险限制与交易成本</summary><div class="fields" id="limits"></div></details>
+<div class="actions"><span class="quiet" id="message" role="status">收盘决策，下一交易日开盘模拟成交。仅支持整股多头。</span>
+<button type="submit" class="primary" id="run"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></svg>运行回测</button></div>
+</form>
+</article>
+<div class="split" id="results">
+<article class="panel"><div class="row"><h2>权益与回撤</h2><span class="quiet" id="applied"></span></div><div id="performance" class="chart"></div></article>
+<article class="panel"><h2>绩效指标</h2><div id="kpis"></div></article>
+</div>
+<article class="panel"><div class="row"><h2>价格与成交点</h2><span class="quiet">DEMO · 日线 · 美元</span></div><div id="candles" class="chart"></div>
+<p class="note">三角标记显示实际模拟成交价，包含滑点。拖动图表放大，双击恢复。</p></article>
+</section>
+<section id="control" hidden>
+<div id="controllerStats" class="cards"></div>
+<article class="panel"><div class="row"><h2 id="controlTitle">控制回路</h2><span class="quiet">日频 · 同步时间轴</span></div>
+<div class="chart" id="telemetry"></div>
+<p id="method" class="note"></p></article>
+</section>
+<section id="news" hidden>
+<article class="panel"><div class="row"><h2>结构化情绪信号</h2><select aria-label="筛选资讯情绪" id="filter"><option value="all">全部情绪</option><option value="up">正面</option><option value="flat">中性</option><option value="down">负面</option></select></div>
+<p class="note">以下为合成英文资讯和离线 NLP 评分。AI 混合策略按置信度汇总最近 72 小时内可见的资讯。评分范围为 −1 至 +1。</p>
+<div id="feed"></div></article>
+</section>
+</div>
+<noscript>请启用 JavaScript 查看本地模拟。</noscript>
+<footer><span>Vector · 量化研究台</span><span>合成行情仅供学习 · 无券商连接 · 所有计算均在本地完成</span></footer>
+</main>
+</body>
+</html>
