@@ -3,72 +3,72 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#08090b">
+<meta name="theme-color" content="#0B0C0E">
 <meta name="description" content="Vector 量化研究台。搜索沪深北 A 股与美股，查看个股行情、AI 分析、策略回测、PID 遥测和独立模拟账户。">
 <title>Vector · 量化研究台</title>
-<link rel="icon" href="mark.svg?v=5">
+<link rel="icon" href="mark.svg?v=8">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://qt.gtimg.cn https://web.ifzq.gtimg.cn https://search-api-web.eastmoney.com https://np-anotice-stock.eastmoney.com; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<link rel="stylesheet" href="style.css?v=7">
-<link rel="stylesheet" href="paper.css?v=5">
+<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="paper.css?v=8">
 <script defer src="plotly.js"></script>
 <script defer src="engine.js?v=5"></script>
 <script defer src="market.js?v=7"></script>
 <script defer src="search.js?v=7"></script>
 <script defer src="headlines.js?v=7"></script>
 <script defer src="pattern.js?v=7"></script>
-<script defer src="paper.js?v=7"></script>
+<script defer src="paper.js?v=8"></script>
 <script defer src="analysis.js?v=7"></script>
-<script defer src="app.js?v=7"></script>
+<script defer src="app.js?v=8"></script>
 </head>
 <body>
-<header><div class="wrap top">
-<a href="#overview" class="brand"><img src="mark.svg?v=5" alt="" width="33" height="33">Vector</a>
+<header>
+<div class="top">
+<a href="#overview" class="brand">VECTOR</a>
 <nav aria-label="工作区">
-<a href="#overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v8H3zM14 3h7v4h-7zM3 15h7v6H3zM14 11h7v10h-7z"/></svg>策略总览</a>
-<a href="#paper"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h17m-5-5 5 5-5 5M21 17H4m5 5-5-5 5-5"/></svg>模拟交易</a>
-<a href="#lab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8"/></svg>回测实验室</a>
-<a href="#control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12h5l4-9 4 18 4-9h5"/></svg>控制遥测</a>
-<a href="#news"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4Q9 12 2 13q7 1 8 9 1-8 8-9-7-1-8-9ZM19 2v6m-3-3h6"/></svg>AI 分析</a>
+<a href="#overview">策略总览</a>
+<a href="#paper">模拟交易</a>
+<a href="#lab">回测实验室</a>
+<a href="#control">控制遥测</a>
+<a href="#news">舆情信号</a>
 </nav>
-<span class="safe"><i></i>模拟交易环境</span>
-</div></header>
-<main class="wrap">
-<div class="ticker">
-<div class="pick">
-<div class="tabs markets" role="group" aria-label="市场"><button id="cn" aria-pressed="true">A 股</button><button id="us" aria-pressed="false">美股</button></div>
+<div class="markets" role="group" aria-label="市场"><button id="cn" aria-pressed="true" title="A 股 · 红涨绿跌">A股</button><button id="us" aria-pressed="false" title="美股 · 绿涨红跌">美股</button></div>
 <div id="searchBox">
-<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.2"/><path d="m16 16 5 5"/></svg>
 <input id="symbol" role="combobox" aria-label="搜索股票名称或代码" aria-autocomplete="list" aria-expanded="false" aria-controls="matches" type="text" inputmode="search" enterkeyhint="search" maxlength="90" autocomplete="off" autocapitalize="off" spellcheck="false" disabled placeholder="正在加载股票目录…">
 <kbd aria-hidden="true">/</kbd>
 <div id="finder" hidden><div class="row"><span id="searchHint"></span><span id="searchCount"></span></div>
 <div id="matches" role="listbox" aria-label="股票搜索结果"></div></div>
-</div></div>
+</div>
+<div class="quote">
 <div class="identity"><b id="company"></b><small id="listing"></small></div>
 <div class="tape"><strong id="price">—</strong><span id="delta">等待报价</span></div>
-<div class="provenance"><span id="stamp">正在读取腾讯证券行情…</span><small id="quoteNote">北京时间 · 报价可能延迟</small></div>
-<button id="update" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3v6h-6M3 21v-6h6M4 9a8.5 8.5 0 0 1 15-3l2 3M20 15a8.5 8.5 0 0 1-15 3l-2-3"/></svg>刷新行情</button>
+<button id="update" type="button" aria-label="刷新行情">刷新<span>行情</span></button>
 </div>
-<div id="catalogStatus" role="status" hidden></div>
+<span class="safe" title="模拟交易环境" aria-label="模拟交易环境">PAPER</span>
+</div>
 <div id="watch" role="group" aria-label="切换自选股"></div>
+</header>
+<main>
+<div id="catalogStatus" role="status" hidden></div>
 <div id="notice" role="status" hidden></div>
+<div class="heading">
+<h1 class="sr-only">策略总览</h1><div id="subtitle"></div>
+<div class="provenance"><span id="stamp">正在读取腾讯证券行情…</span><span id="quoteNote">北京时间 · 报价可能延迟</span></div>
+<div class="tools" hidden>
+<button id="replay"><span>回放交易</span></button>
+<button id="last" hidden>跳至期末</button>
+<a href="#lab" id="toLab" class="primary">调整策略</a>
+<button id="download" hidden>导出回测 JSON</button>
+</div></div>
 <div id="loading" class="panel" role="status">正在读取已收盘日线…</div>
 <div id="workspace" hidden>
-<div class="heading">
-<div><h1>策略总览</h1><p id="subtitle"></p></div>
-<div class="tools">
-<button id="replay"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></svg><span>回放交易</span></button>
-<button id="last" hidden>跳至期末</button>
-<a href="#lab" id="toLab" class="primary"><svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>调整策略</a>
-<button id="download" hidden><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>导出回测 JSON</button>
-</div></div>
 
 <section id="paper" hidden></section>
 <section id="overview" hidden>
 <div id="replayTrack" hidden><div></div></div>
 <div id="headline" class="cards"></div>
 <div class="split">
-<article class="panel"><div class="row"><h2>回测权益</h2><div class="tabs" id="ranges"><button data-n="21">1 月</button><button data-n="63">3 月</button><button data-n="126">半年</button><button data-n="0" aria-pressed="true">全部</button></div></div>
+<article class="panel"><div class="row"><h2>回测权益</h2><div id="ranges" role="group" aria-label="权益图时间范围"><button data-n="21" aria-pressed="false">1月</button><button data-n="63" aria-pressed="false">3月</button><button data-n="126" aria-pressed="false">半年</button><button data-n="0" aria-pressed="true">全部</button></div></div>
 <div id="overviewCurve" class="chart"></div></article>
 <article class="panel position" id="position"></article>
 <article class="panel"><div class="row"><h2>回测成交</h2><span id="count" class="quiet"></span></div><div id="trades"></div></article>
@@ -88,12 +88,12 @@
 <div class="fields" id="params"></div>
 <details open><summary>风险限制与交易成本</summary><div class="fields" id="limits"></div></details>
 <div id="hybridInfo" hidden>
-  <p class="note" id="hybridCoverage"></p><a href="#news">前往 AI 分析，给当前股票的新闻评分 ↗</a>
+  <p class="note" id="hybridCoverage"></p><a href="#news">前往舆情信号，给当前股票的新闻评分</a>
   <label><input type="checkbox" id="publishedMode"> 按历史发布时间重算情绪（研究模式）</label>
   <p class="note">默认仅使用收盘前已采集并完成评分、且发布时间在 72 小时内的新闻。勾选后按发布时间回放当前版本的标题，忽略采集延迟和修订，仅用于事后分析。</p>
 </div>
 <div class="actions"><span class="quiet" id="message" role="status">收盘决策，下一交易日开盘回测成交。仅模拟整股多头。</span>
-<button type="submit" class="primary" id="run"><svg viewBox="0 0 24 24"><path d="M7 4v16l13-8Z"/></svg>运行回测</button></div>
+<button type="submit" class="primary" id="run">运行回测</button></div>
 </form>
 </article>
 <div class="split" id="results">

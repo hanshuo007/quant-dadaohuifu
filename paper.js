@@ -234,7 +234,7 @@
   });
   const percent=value=>(value*100).toFixed(2)+"%";
   const sideLabel=side=>side==="BUY"?"买入":"卖出";
-  const direction=side=>element("b",sideLabel(side),side==="BUY"?"up":"down");
+  const direction=side=>element("b",sideLabel(side));
   const label=(title,field)=>{
     const l=element("label",title);
     l.append(field);return l;

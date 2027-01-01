@@ -1,13 +1,16 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const pages={overview:"策略总览",paper:"模拟交易",lab:"回测实验室",control:"控制遥测",news:"AI 分析"};
+const pages={overview:"策略总览",paper:"模拟交易",lab:"回测实验室",control:"控制遥测",news:"舆情信号"};
 const strategyLabels={pid:"自适应 PID",ma:"双均线",hybrid:"AI 混合策略"};
 const reasons={rebalance:"调仓",stop_loss:"止损",take_profit:"止盈",max_drawdown:"回撤熔断",volatility:"波动率限制",position_cap:"仓位上限"};
 const currency=()=>Market.isUS(current)?"USD":"CNY";
 const money=x=>x.toLocaleString("zh-CN",{style:"currency",currency:currency()});
 const percent=(x,n=2)=>(100*x).toFixed(n)+"%";
 const change=x=>(x>0?"+":"")+percent(x);
-const colors=["#c1f874","#39e3b0","#ffbd60","#ff6686","#bb99ff","#61afff"];
+// Quotes, P&L and candlesticks share the selected market's gain/loss convention.
+const theme=getComputedStyle(document.documentElement);
+const color=token=>theme.getPropertyValue("--"+token).trim();
+const movement=x=>x>0?"up":x<0?"down":"";
 let source,report,page,offset=0,windowCount=0,playing=null;
 const node=(tag,text,css)=>{
   const element=document.createElement(tag);
@@ -20,44 +23,35 @@ const row=(a,b,cls="row")=>{
 };
 const pair=(name,value)=>row(node("span",name),node("div",value),"pair");
 
-function card(title,val,sub,data,color=0,css=""){
-  const el=node("article",null,"panel stat");
-  el.style.setProperty("--metric",colors[color]);
-  el.append(node("div",title,"eyebrow"),node("strong",val,css),node("small",sub));
-  const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
-  svg.setAttribute("viewBox","0 0 100 34");svg.setAttribute("aria-hidden","true");
-  const values=data.filter((v,i)=>!(i%Math.ceil(data.length/38))||i===data.length-1);
-  const min=Math.min(...values),span=Math.max(...values)-min||1;
-  const path=values.map((v,i)=>(i?"L":"M")+i*98/Math.max(1,values.length-1)+","+(31-28*(v-min)/span)).join("");
-  for(const fill of [true,false]){
-    const p=document.createElementNS(ns,"path");
-    p.setAttribute("d",path+(fill?"L98,34 L0,34Z":""));p.setAttribute("stroke-width","1.8");
-    p.setAttribute("fill",fill?colors[color]+"20":"none");p.setAttribute("stroke",fill?"none":colors[color]);
-    p.setAttribute("stroke-linejoin","round");svg.append(p);
-  }
-  el.append(svg);return el;
+function metric(title,val,sub,css=""){
+  const el=node("div",null,"stat");
+  el.append(node("span",title),node("strong",val,css),node("small",sub));
+  return el;
 }
-function bar(value,index=0){
+function bar(value){
   const wrap=node("div",null,"bar"),inner=node("i");
-  inner.style.width=percent(value);inner.style.background=colors[index];wrap.append(inner);return wrap;
+  inner.style.width=percent(value);wrap.append(inner);return wrap;
 }
-function trace(name,x,y,color=0,fmt=".2%",dash="solid",axis=1) {
+function trace(name,x,y,tone="ink",fmt=".2%",dash="solid",axis=1,width=1.4) {
+  const stroke=color(tone);
   return {type:"scatter",name,x,y,yaxis:axis===1?"y":"y"+axis,mode:x.length>1?"lines":"markers",
-    marker:{color:colors[color]},line:{color:colors[color],width:2,dash},hovertemplate:"%{y:"+fmt+"}<extra></extra>"};
+    marker:{color:stroke},line:{color:stroke,width,dash},hovertemplate:"%{y:"+fmt+"}<extra></extra>"};
 }
 function plot(id,traces,axes,options={}){
   const small=$(id).clientWidth<500;
-  const base={automargin:true,tickfont:{size:11,color:"#9da7b5"},zerolinecolor:"#3c424b"};
+  const base={automargin:true,tickfont:{size:11,color:color("muted")},zeroline:false,
+    showspikes:true,spikemode:"across",spikesnap:"cursor",spikethickness:1,spikedash:"dot",spikecolor:"#49525E"};
+  const font={family:color("mono"),size:11,color:color("ink")};
   const layout={
-    paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",margin:{l:8,r:12,t:5,b:15},autosize:true,
-    font:{family:"Segoe UI, Microsoft YaHei, sans-serif",color:"#d5dce6"},
-    hovermode:"x unified",hoverlabel:{bgcolor:"#20242b",bordercolor:"#414956",font:{size:12,color:"#edf2fa"}},
-    legend:{orientation:"h",x:0,y:1.01,yanchor:"bottom",font:{size:small?11:12}},
+    paper_bgcolor:color("panel"),plot_bgcolor:color("panel"),margin:{l:12,r:56,t:12,b:28},autosize:true,font,
+    hovermode:"x unified",hoverlabel:{bgcolor:color("bg"),bordercolor:"#30363D",font},
+    legend:{orientation:"h",x:0,y:1.01,yanchor:"bottom",font:{size:11,color:"#AEB6C1"}},
     xaxis:{...base,type:"date",anchor:axes.length>1?"y"+axes.length:"y",showgrid:false,nticks:small?4:8,hoverformat:"%Y-%m-%d",rangeslider:{visible:false},
       tickformat:traces[0].x.length<35?"%m-%d":"%y-%m"},
     ...options
   };
-  axes.forEach((a,i)=>layout[i?"yaxis"+(i+1):"yaxis"]={...base,gridcolor:"#262a30",nticks:5,fixedrange:true,...a});
+  axes.forEach((a,i)=>layout[i?"yaxis"+(i+1):"yaxis"]={...base,side:"right",
+    gridcolor:"#1D2127",gridwidth:1,nticks:5,fixedrange:true,...a});
   Plotly.react(id,traces,layout,{responsive:true,displayModeBar:false,scrollZoom:false,doubleClick:"reset",displaylogo:false});
 }
 function performanceChart(data,lab=false){
@@ -65,13 +59,12 @@ function performanceChart(data,lab=false){
   const base=report.settings.initial_cash/report.samples[0].bar.close;
   const bench=data.map(s=>s.bar.close*base);
   const lo=Math.min(...ys,...bench),hi=Math.max(...ys,...bench),pad=(hi-lo)*.1||lo*.01;
-  const portfolio=trace("策略权益 / "+currency(),dates,ys,0,",.2f");
-  const traces=[{...portfolio,fill:"tozeroy",fillgradient:{type:"vertical",start:lo-pad,stop:hi,
-      colorscale:[[0,"rgba(175,248,95,0.01)"],[1,"rgba(175,248,95,0.19)"]]}},
-    trace("买入持有",dates,bench,5,",.2f","dot")];
+  const traces=[trace("策略权益 / "+currency(),dates,ys,"ink",",.2f","solid",1,1.5),
+    trace("买入持有",dates,bench,"benchmark",",.2f","dash",1,1)];
   const equityAxis={tickformat:",.0f",range:[lo-pad,hi+pad],domain:lab?[.35,1]:[0,1]};
   if(!lab){plot("overviewCurve",traces,[equityAxis]);return;}
-  traces.push({...trace("回撤",dates,data.map(s=>-s.risk.drawdown),3,".2%","solid",2),fill:"tozeroy",fillcolor:"rgba(255,102,134,.11)"});
+  traces.push({...trace("回撤",dates,data.map(s=>-s.risk.drawdown),"down",".2%","solid",2),
+    fill:"tozeroy",fillcolor:color("drawdown-fill")});
   plot("performance",traces,[equityAxis,{domain:[0,.24],range:[-Math.max(.01,report.metrics.max_drawdown*1.09),0],tickformat:".1%",nticks:3}]);
 }
 function trades(data){
@@ -82,35 +75,35 @@ function trades(data){
   for(const {fill:f} of fills){
     const tr=body.insertRow(),buy=f.side==="BUY";
     [day(f.filled_at),buy?"买入":"卖出",f.quantity,money(f.price),money(f.fee),buy?"—":money(f.realized),reasons[f.reason]].forEach((v,i)=>
-        tr.append(node("td",v,i===1?(buy?"up":"down"):"")));
+        tr.append(node("td",v,i===5&&!buy?movement(f.realized):"")));
   }
   holder.append(table);
   $("trades").replaceChildren(fills.length?holder:node("p","当前区间暂无成交。","note"));
   const events=data.flatMap(s=>s.risk.alerts.map(reason=>({s,reason}))).reverse();
-  $("eventCount").textContent=events.length+" 条";$("alerts").replaceChildren();
+  $("eventCount").textContent=events.length+" 条";
+  const log=node("table"),labels=log.createTHead().insertRow(),records=log.createTBody();
+  ["触发日","风控规则","调整后目标"].forEach(t=>labels.append(node("th",t)));
   for(const {s,reason} of events){
-    const info=node("div",reasons[reason]),item=node("div",null,"event");
-    info.append(node("small","调整后目标 "+percent(s.risk.target,1)));
-    item.append(node("i","!"),info,node("span",day(s.bar.closed_at),"quiet"));
-    $("alerts").append(item);
+    const tr=records.insertRow();
+    tr.append(node("td",day(s.bar.closed_at)),node("td",reasons[reason]),node("td",percent(s.risk.target,1)));
   }
-  if(!events.length)$("alerts").append(node("p","当前区间未触发风控限制。","note"));
+  $("alerts").replaceChildren(events.length?log:node("p","当前区间未触发风控限制。","note"));
 }
 function overview(){
   const data=report.samples.slice(0,offset),last=data.at(-1),cfg=report.settings,m=metrics(data,cfg);
-  const eq=data.map(s=>s.equity),positive=m.total_return>=0;
   $("headline").replaceChildren(
-    card("回测权益",money(last.equity),"初始 "+money(cfg.initial_cash).split(".")[0],eq),
-    card("累计收益率",change(m.total_return),"已计入费用和滑点",eq,positive?1:3,positive?"up":"down"),
-    card("最大回撤",percent(-m.max_drawdown),"熔断线 "+percent(cfg.risk.max_drawdown,1),data.map(s=>-s.risk.drawdown),3,"down"),
-    card("夏普比率",m.sharpe==null?"—":m.sharpe.toFixed(2),"年化波动 "+percent(m.annualized_vol,1),data.map(s=>s.risk.annual_vol),4));
+    metric("回测权益",money(last.equity),"初始 "+money(cfg.initial_cash).split(".")[0]),
+    metric("累计收益率",change(m.total_return),"已计入费用和滑点",movement(m.total_return)),
+    metric("最大回撤",percent(-m.max_drawdown),"熔断线 "+percent(cfg.risk.max_drawdown,1),movement(-m.max_drawdown)),
+    metric("夏普比率",m.sharpe==null?"—":m.sharpe.toFixed(2),"年化波动 "+percent(m.annualized_vol,1)));
   const order=last.risk.order;
   const text=order?(order.side==="BUY"?"买入 ":"卖出 ")+order.quantity+" 股":last.risk.halted?"熔断中":"保持仓位";
   $("position").replaceChildren(row(node("h2","持仓快照"),node("span",day(last.bar.closed_at),"quiet")),
-    node("h3",percent(last.exposure)),node("div",report.symbol+" · 当前仓位","eyebrow"),bar(last.exposure),
-    pair("目标仓位",percent(last.risk.target)),node("hr"),pair("持有股数",last.account.shares.toLocaleString("zh-CN")+" 股"),
+    row(node("span",report.symbol+" · 当前仓位"),node("strong",percent(last.exposure)),"exposure"),bar(last.exposure),
+    pair("目标仓位",percent(last.risk.target)),pair("持有股数",last.account.shares.toLocaleString("zh-CN")+" 股"),
+    pair("每股成本",last.account.shares?money(last.account.basis):"—"),
     pair("收盘价",money(last.bar.close)),pair("持仓市值",money(last.bar.close*last.account.shares)),
-    pair("可用现金",money(last.account.cash)),row(node("span","下次开盘模拟"),node("b",text),"pending"));
+    pair("可用现金",money(last.account.cash)),row(node("span","下次开盘模拟"),node("b",text),"pair pending"));
   $("replayTrack").hidden=offset>=report.samples.length;
   $("replayTrack").firstElementChild.style.width=percent(offset/report.samples.length);
   $("last").hidden=offset===report.samples.length;
@@ -153,14 +146,14 @@ function laboratory(){
   $("coverage").textContent=coverage();
   performanceChart(data,true);
   const prices={type:"candlestick",name:report.symbol,x:data.map(s=>day(s.bar.opened_at)),
-    increasing:{line:{color:colors[1]}},decreasing:{line:{color:colors[3]}}};
+    increasing:{line:{color:color("up"),width:1}},decreasing:{line:{color:color("down"),width:1}}};
   for (const field of ["open","high","low","close"])prices[field]=data.map(s=>s.bar[field]);
   const markers=["BUY","SELL"].map((side,i)=>{
     const fills=data.filter(s=>s.fill?.side===side).map(s=>s.fill);
     return {type:"scatter",mode:"markers",x:fills.map(f=>day(f.filled_at)),y:fills.map(f=>f.price),
       name:i?"卖出":"买入",text:fills.map(f=>f.quantity+" 股 · "+reasons[f.reason]),
       hovertemplate:"%{text} · %{y:,.4f}<extra></extra>",
-      marker:{symbol:i?"triangle-down":"triangle-up",size:innerWidth<600?8:11,color:colors[i?3:1],line:{width:1.2,color:"#101216"}}};
+      marker:{symbol:i?"triangle-down":"triangle-up",size:8,color:color(i?"sell":"buy"),line:{width:1,color:color("panel")}}};
   });
   plot("candles",[prices,...markers],[{tickformat:",.2f"}]);
 }
@@ -169,27 +162,29 @@ function telemetry(){
   const series=k=>data.map(s=>s.signal.metadata[k]??null),vol=pid?series("realized_vol"):data.map(s=>s.risk.annual_vol/Math.sqrt(report.settings.periods_per_year));
   const a=pid?series("error"):series("spread"),b=pid?series("control_output"):data.map(s=>s.signal.target_weight);
   $("controllerStats").replaceChildren(
-    card(pid?"价格偏差 e(t)":"均线偏差",a.at(-1)==null?"—":percent(a.at(-1)),"期末读数",a),
-    card(pid?"控制输出 u(t)":"策略信号",b.at(-1).toFixed(3),pid?"限幅前":"有符号目标",b,1),
-    card("滚动日波动率",percent(vol.at(-1)),"收盘价收益序列",vol,4),
-    card("最终目标仓位",percent(latest.risk.target),"持仓 "+percent(latest.exposure),data.map(s=>s.risk.target),2)
+    metric(pid?"价格偏差 e(t)":"均线偏差",a.at(-1)==null?"—":percent(a.at(-1)),"期末读数"),
+    metric(pid?"控制输出 u(t)":"策略信号",b.at(-1).toFixed(3),pid?"限幅前":"有符号目标"),
+    metric("滚动日波动率",percent(vol.at(-1)),"收盘价收益序列"),
+    metric("最终目标仓位",percent(latest.risk.target),"持仓 "+percent(latest.exposure))
   );
   const traces=[trace(pid?"偏差 e(t)":"均线偏差",x,a)];
   if(pid){
-    [["P","p_term",1],["I","i_term",2],["D","d_term",3],["输出 u(t)","control_output",0]].forEach(([name,key,color])=>
-      traces.push(trace(name,x,series(key),color,".4f",color?"solid":"dash",2)));
+    [["P","p_term","proportional"],["I","i_term","integral"],["D","d_term","derivative"],["输出 u(t)","control_output","ink"]].forEach(([name,key,tone])=>
+      traces.push(trace(name,x,series(key),tone,".4f",key==="control_output"?"dash":"solid",2)));
   } else {
-    traces.push(trace("快均线",x,series("fast_ma"),1,",.2f","solid",2),trace("慢均线",x,series("slow_ma"),0,",.2f","dash",2));
+    traces.push(trace("快均线",x,series("fast_ma"),"proportional",",.2f","solid",2),trace("慢均线",x,series("slow_ma"),"ink",",.2f","dash",2));
   }
-  traces.push(trace("日波动率",x,vol,4,".2%","solid",3),
-    trace("策略目标",x,data.map(s=>s.signal.target_weight),5,".2%","dot",4),
-    trace("风控目标",x,data.map(s=>s.risk.target),0,".2%","dash",4),
-    trace("实际仓位",x,data.map(s=>s.exposure),1,".2%","solid",4));
+  traces.push(trace("日波动率",x,vol,"proportional",".2%","solid",3),
+    trace("策略目标",x,data.map(s=>s.signal.target_weight),"derivative",".2%","dot",4),
+    trace("风控目标",x,data.map(s=>s.risk.target),"ink",".2%","dash",4),
+    trace("实际仓位",x,data.map(s=>s.exposure),"proportional",".2%","solid",4));
   $("controlTitle").textContent=pid?"PID 控制回路":"均线与仓位";
   $("method").textContent=pid?"误差为收盘价相对自适应均线的偏差。P、I、D 分别表示比例、积分、微分项。控制器按波动率调整增益，并对积分和目标仓位限幅。":"均线预热结束后开始计算偏差。策略可输出负权重，模拟账户只允许持有多头或现金。";
   const labels=[pid?"偏差":"价差",pid?"控制输出":"均线","日波动","仓位"];
   const axes=labels.map((label,i)=>({title:{text:label,font:{size:11},standoff:5},domain:[.80-.265*i,1-.265*i],tickformat:i===1?(pid?".2f":",.1f"):".1%"}));
-  plot("telemetry",traces,axes);
+  const shapes=pid?[{type:"line",xref:"paper",x0:0,x1:1,y0:0,y1:0,
+    line:{color:"#383E47",width:1,dash:"dash"},layer:"below"}]:[];
+  plot("telemetry",traces,axes,{shapes});
 }
 const fields=[
   ["strategy","fast","快线周期 / 日",2,1999],["strategy","slow","慢线周期 / 日",3,2000],
@@ -247,10 +242,10 @@ $("parameters").onsubmit=event=>{
     offset=report.samples.length;
     $("filter").value="all";
     $("message").textContent="已完成 "+offset+" 日回测，共模拟成交 "+report.metrics.fills+" 笔。"+coverage();
-    $("message").className="up";
+    $("message").className="confirmed";
     render(false);
     $("results").scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
-  }catch(error){$("message").textContent=error.message;$("message").className="down";}
+  }catch(error){$("message").textContent=error.message;$("message").className="warning";}
 };
 $("download").onclick=()=>{
   const url=URL.createObjectURL(new Blob([JSON.stringify(report)],{type:"application/json"}));
@@ -309,10 +304,10 @@ function patterns(){
   const measure=(label,value,style)=>{
     const block=node("div");block.append(node("span",label,"quiet"),node("strong",value,style));summary.append(block);
   };
-  measure("近 5 日涨跌",change(r.return5),r.return5>=0?"up":"down");
-  measure("近 20 日涨跌",change(r.return20),r.return20>=0?"up":"down");
-  measure("相似期后 5 日收益中位数",change(r.median),r.median>=0?"up":"down");
-  measure("相似期后 5 日上涨次数",Math.round(r.positive*r.count)+" / "+r.count,"violet");
+  measure("近 5 日涨跌",change(r.return5),movement(r.return5));
+  measure("近 20 日涨跌",change(r.return20),movement(r.return20));
+  measure("相似期后 5 日收益中位数",change(r.median),movement(r.median));
+  measure("相似期后 5 日上涨次数",Math.round(r.positive*r.count)+" / "+r.count);
   const detail=node("details"),grid=node("div",null,"sampleGrid");
   for(const sample of r.matches)grid.append(pair(sample.date,change(sample.change)));
   detail.append(node("summary","查看 "+r.count+" 个相似区间的结束日期和后续表现"),grid);
@@ -330,13 +325,13 @@ function digest(){
   data.forEach(s=>{const x=s.analysis.probabilities;counts[x.indexOf(Math.max(...x))]++});
   const scorePanel=node("div",null,"verdict");
   scorePanel.append(node("span","加权情绪","quiet"),node("strong",score===null?"—":(score>0?"+":"")+score.toFixed(3),
-    score>.05?"up":score<-.05?"down":""),node("div",data.length+" 条 · 近 "+lookback+" 天","quiet"));
+    "score"),node("div",data.length+" 条 · 近 "+lookback+" 天","quiet"));
   const detail=node("div",null,"digestText");
   if(top){
     detail.append(node("h3","正面 "+counts[1]+"　中性 "+counts[0]+"　负面 "+counts[2]));
     const stack=node("div",null,"distribution");
     [1,0,2].forEach(i=>{const seg=node("i");seg.style.width=percent(counts[i]/data.length);
-      seg.style.background=colors[[5,1,3][i]];stack.append(seg)});
+      seg.className=["neutral","positive","negative"][i];stack.append(seg)});
     const lead=node("div","影响最大的标题　","note");
     lead.append(link(top.title,top.link));detail.append(stack,lead);
   }else detail.append(node("p","所选时间窗口暂无已评分的标题。可分析下方新闻或扩大统计窗口。","quiet"));
@@ -376,7 +371,8 @@ function newsTable(){
     if(a){
       const score=a.sentiment_score;
       copy.append(node("div",a.reasoning,"reason"));
-      right.append(node("b",(score>0?"+":"")+score.toFixed(3),kind),bar(Math.abs(score),score>=0?1:3),
+      right.append(node("span",({up:"正面",flat:"中性",down:"负面"})[kind]+" ","quiet"),
+        node("b",(score>0?"+":"")+score.toFixed(3),"score"),bar(Math.abs(score)),
         node("div","置信度 "+percent(a.confidence,1),"quiet"));
     }else right.append(node("span","待分析","quiet"));
     item.append(left,copy,right);list.append(item);
@@ -401,6 +397,13 @@ $("scoreNow").onclick=()=>{
 $("filter").onchange=newsTable;
 $("lookback").onchange=digest;
 const lastSelected={cn:"600036",us:"AAPL"};
+// A standard mouse can reach offscreen tickers without trapping page scroll at either edge.
+$("watch").addEventListener("wheel",event=>{
+  if(event.ctrlKey||event.shiftKey||event.deltaX||!event.deltaY)return;
+  const strip=event.currentTarget,before=strip.scrollLeft;
+  strip.scrollLeft+=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?strip.clientWidth:1);
+  if(strip.scrollLeft!==before)event.preventDefault();
+},{passive:false});
 const nyTime=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",dateStyle:"short",timeStyle:"medium"});
 function exchangeTime(q){
   return Market.isUS(q.symbol)?nyTime.format(new Date(q.asof)):cnTime(q.asof);
@@ -408,6 +411,7 @@ function exchangeTime(q){
 function switchStock(){
   const us=Market.isUS(current),group=us?"us":"cn";
   lastSelected[group]=current;
+  document.documentElement.dataset.market=group;
   for(const id of ["cn","us"])$(id).setAttribute("aria-pressed",id===group);
   if($("watch").dataset.market!==group){
     const list=Object.keys(Market.watchlist).filter(s=>Market.isUS(s)===us);
@@ -423,7 +427,9 @@ function switchStock(){
   const item=catalog.byId.get(current);
   $("company").textContent=Market.name(current);
   $("company").title=item.name;
-  $("listing").textContent=item.exchange+" · "+current;
+  $("listing").textContent=current;
+  $("listing").title=item.exchange+" · "+current;
+  $("listing").setAttribute("aria-label",$("listing").title);
   for(const b of $("watch").children){
     const active=b.dataset.symbol===current;
     b.setAttribute("aria-pressed",active);
@@ -494,21 +500,24 @@ async function refreshPrices(remount=false){
 function render(reset=true){
   stopReplay();
   page=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):"overview";
+  document.querySelectorAll("nav a").forEach(a=>{if(a.hash==="#"+page)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+  document.querySelector("h1").textContent=pages[page];
   if(fetching)return;
   const usesReport=!["paper","news"].includes(page);
   const blocked=usesReport&&!report;
   $("loading").hidden=!blocked;$("workspace").hidden=blocked;
+  document.querySelector(".tools").hidden=blocked;
   if(blocked){
-    $("loading").textContent="无法读取该标的的已收盘日线。请刷新行情或切换标的，也可以查看 AI 分析和模拟交易。";
+    $("loading").textContent="无法读取该标的的已收盘日线。请刷新行情或切换标的，也可以查看舆情信号和模拟交易。";
     return;
   }
   if(reset){scrollTo(0,0);offset=report?.samples.length||0;}
   for(const section of Object.keys(pages))$(section).hidden=section!==page;
-  document.querySelectorAll("nav a").forEach(a=>{if(a.hash==="#"+page)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
-  document.querySelector("h1").textContent=pages[page];
-  $("subtitle").textContent=symbolName(current)+" · "+(usesReport?
-    strategyLabels[report.strategy]+" · "+day(report.samples[0].bar.closed_at)+" 至 "+day(report.samples.at(-1).bar.closed_at):
-    page==="paper"?"个人模拟账本":"相似走势与新闻情绪 · 新闻时间按北京时间显示");
+  const details=usesReport?[strategyLabels[report.strategy],day(report.samples[0].bar.closed_at)+" — "+day(report.samples.at(-1).bar.closed_at)]:
+    page==="paper"?["个人模拟账本"]:["相似走势与新闻情绪","新闻时间按北京时间显示"];
+  $("subtitle").replaceChildren(node("b",Market.name(current)),node("span",current,"code"),
+    ...details.map(text=>node("span",text,"context")));
+  $("subtitle").title=[symbolName(current),...details].join(" · ");
   $("replay").hidden=page!=="overview";$("last").hidden=true;
   $("toLab").hidden=page==="lab";$("download").hidden=page!=="lab";
   ({lab:laboratory,overview,news:feed,control:telemetry,paper})[page]();
@@ -524,6 +533,9 @@ async function load(symbol){
     for(const b of $("ranges").children)b.setAttribute("aria-pressed",b.dataset.n==="0");}
   current=symbol;switchStock();fetching=true;stopReplay();warning();paintQuote();
   $("update").disabled=true;$("workspace").hidden=true;$("loading").hidden=false;
+  document.querySelector(".tools").hidden=true;
+  $("subtitle").textContent=symbolName(symbol);
+  $("subtitle").title=symbolName(symbol);
   $("loading").textContent="正在读取 "+symbolName(symbol)+" 的日线和资讯…";
   if(location.hash==="#news")fetchStories(symbol,true);
   const [daily,quotes,news,config]=await Promise.allSettled([Market.history(symbol),Market.quotes(quoteSymbols()),index&&old?.symbol!==symbol?index:localJSON("news.json"),settings||localJSON("settings.json")]);
