@@ -36,11 +36,15 @@ jobs:
         with:
           path: .cache/finbert
           key: finbert-zh-e91b1a3af10e1e8c9c03429d3cd7d5e9a1c8000d
+      - name: Refresh public listings or retain last validated snapshot
+        run: python -m pipeline.directory
       - run: node --test tests/*.test.cjs
       - name: Fetch news and run the pinned FinBERT classifier
         run: python -m pipeline.build --model-dir .cache/finbert --merge-live
       - run: python -m pytest -q
       - run: python -m pipeline.package
+      - name: Build self-hosted browser model
+        run: python -m pipeline.webmodel
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

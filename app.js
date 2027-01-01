@@ -221,6 +221,7 @@ function setForm(){
   showParams();
 }
 function showParams(){
+  $("hybridCoverage").textContent="当前股票已评分 "+signalRows().length+" 条。每次运行都会重新读取可用评分。";
   $("hybridInfo").hidden=$("strategy").value!=="hybrid";
   for(const [,key,,,,strategy] of fields){
     const hidden=!!strategy&&strategy!==$("strategy").value;
@@ -257,21 +258,36 @@ $("download").onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(url),2000);
 };
 const cnTime=iso=>new Date(Date.parse(iso)+28800000).toISOString().slice(0,19).replace("T"," ");
-const symbolName=s=>Market.watchlist[s]+" · "+s;
+const symbolName=s=>Market.name(s)+" · "+s;
+let catalog;
+const savedWatch=Object.keys(Market.watchlist);
+function select(s){
+  const stock=catalog?.byId.get(s);
+  if(!stock){warning("当前目录没有收录该代码，请按名称或现行代码搜索。");return;}
+  try{
+    Market.register({...stock,name:StockSearch.pretty(stock)});
+    const locationURL=new URL(location.href);
+    locationURL.searchParams.set("symbol",s);
+    history.replaceState(null,"",locationURL.href);
+  }catch(error){warning("无法选择该股票。"+error.message);return;}
+  if(s!==current||!report)load(s);
+}
 const book={};
 let current="600036",generation=0,settings=null,index=null,fetching=false;
 const link=(title,url)=>{
   const origin=new URL(url);
   if(origin.protocol!=="https:"||!(origin.hostname.endsWith(".sina.com.cn")||origin.hostname.endsWith(".sina.cn")||
+    /^(?:finance|stock|hk|forex|bond|insurance|bank|money|futures|biz|global|fund|usa)\.eastmoney\.com$/.test(origin.hostname)||
     ["data.eastmoney.com","huggingface.co"].includes(origin.hostname)))return node("span",title);
   const a=node("a",title);
   a.href=url;a.target="_blank";a.rel="noopener noreferrer";return a;
 };
 function experiment(cfg,name,start,end,published=name==="hybrid"&&$("publishedMode").checked){
+  source.signals=signalRows();
   const signals=published?source.signals.map(s=>({...s,scored_at:s.available_at,available_at:s.published_at})):source.signals;
   const result=runTest({...source,signals},cfg,name,start,end);
   result.news_basis=published?"publication_reconstruction":"first_observed";
-  result.model=index?.model;result.currency=currency();
+  result.model=index?.model||"yiyanghkust/finbert-tone-chinese";result.currency=currency();
   return result;
 }
 function coverage(){
@@ -281,8 +297,26 @@ function coverage(){
   return basis+"，"+n+" 个交易日使用了情绪信号。"+(n?"":"该区间实际仅使用双均线。");
 }
 function signalRows(){
-  return (index?.stories||[]).filter(s=>s.symbol===current&&Date.parse(s.available_at)<=Date.now()&&
-    Date.parse(s.published_at)<=Date.parse(s.available_at)).sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at));
+  return Analysis.merge([...(index?.stories||[]),...Analysis.record(current).scores.values()],current);
+}
+function patterns(){
+  const host=$("patterns"),r=source?.symbol===current?Pattern.analyze(source.samples.map(s=>s.bar)):null;
+  host.replaceChildren();
+  if(!r){
+    host.append(node("p","相似走势需要至少 99 个有效收盘价。可继续查看下方新闻、公告与标题情绪。","note"));return;
+  }
+  const summary=node("div",null,"comparison");
+  const measure=(label,value,style)=>{
+    const block=node("div");block.append(node("span",label,"quiet"),node("strong",value,style));summary.append(block);
+  };
+  measure("近 5 日涨跌",change(r.return5),r.return5>=0?"up":"down");
+  measure("近 20 日涨跌",change(r.return20),r.return20>=0?"up":"down");
+  measure("相似期后 5 日收益中位数",change(r.median),r.median>=0?"up":"down");
+  measure("相似期后 5 日上涨次数",Math.round(r.positive*r.count)+" / "+r.count,"violet");
+  const detail=node("details"),grid=node("div",null,"sampleGrid");
+  for(const sample of r.matches)grid.append(pair(sample.date,change(sample.change)));
+  detail.append(node("summary","查看 "+r.count+" 个相似区间的结束日期和后续表现"),grid);
+  host.append(summary,node("p","截至 "+r.asof+"，按 5 日、20 日涨跌与 20 日波动率，在该股历史中寻找互不重叠的相似区间。下列样本仅描述过去表现，不代表未来的上涨概率。","note"),detail);
 }
 function digest(){
   const lookback=Number($("lookback").value),now=Date.now(),interval=lookback*86400000;
@@ -305,30 +339,66 @@ function digest(){
       seg.style.background=colors[[5,1,3][i]];stack.append(seg)});
     const lead=node("div","影响最大的标题　","note");
     lead.append(link(top.title,top.link));detail.append(stack,lead);
-  }else detail.append(node("p","当前窗口没有已评分新闻，可扩大时间范围查看。","quiet"));
+  }else detail.append(node("p","所选时间窗口暂无已评分的标题。可分析下方新闻或扩大统计窗口。","quiet"));
   host.append(scorePanel,detail);
   const at=index?.updated?.[current];
   $("modelNote").replaceChildren(link("中文 FinBERT","https://huggingface.co/yiyanghkust/finbert-tone-chinese"),
-    document.createTextNode(" 对标题分类，按模型置信度和发布时间加权，半衰期为所选窗口的一半。事件类别按关键词归类。"+
-      (at?"上次采集 "+cnTime(at)+"（北京）。":"暂无可用新闻数据。")));
+    document.createTextNode(" 对中文标题分类，按置信度与发布时间加权，半衰期为窗口的一半。统计仅含已评分标题。"+
+      (at?"云端归档 "+cnTime(at)+"（北京）。":"")));
 }
 function feed(){
+  patterns();
+  if(Analysis.record(current).status==="idle")fetchStories(current);
+  newsTable();
+}
+function newsTable(){
   digest();
+  const state=Analysis.record(current),scored=signalRows(),pending=Analysis.unscored(current,scored);
+  const job=Analysis.active(),button=$("scoreNow");
+  const summary=pending.length+" 条待分析 · "+scored.length+" 条已评分";
+  $("newsStatus").textContent=job?.symbol===current?job.status:
+    state.status==="loading"?"正在读取 "+current+" 的新闻与公告…":state.status==="failed"?
+    "个股资讯更新失败，已保留上次结果。":summary;
+  button.hidden=!job&&!pending.length&&state.status!=="failed";
+  button.disabled=!!job&&job.symbol!==current;
+  button.textContent=job?(job.symbol===current?"停止分析":job.symbol+" 正在分析"):pending.length?"分析 "+pending.length+" 条新闻":"重试资讯";
+  $("analyzeHelp").textContent=state.error||(state.storageFailed?"浏览器存储不足，本次新评分仅本页有效。":
+    pending.length?"首次使用本机 FinBERT 需加载约 116 MB，后续可复用。计算在浏览器内完成。":
+    state.status==="loading"?"行情分析和资讯分别加载。":scored.length?"本机评分保存在当前浏览器，回测默认按首次评分时间使用。":"当前没有匹配这只股票的中文报道。");
   const list=$("feed");list.replaceChildren();
-  for(const n of signalRows()){
-    const a=n.analysis,score=a.sentiment_score,ps=a.probabilities,kind=["flat","up","down"][ps.indexOf(Math.max(...ps))];
+  for(const n of [...scored,...pending].sort((a,b)=>Date.parse(b.published_at)-Date.parse(a.published_at))){
+    const a=n.analysis,ps=a?.probabilities,kind=a?["flat","up","down"][ps.indexOf(Math.max(...ps))]:"pending";
     if($("filter").value!=="all"&&$("filter").value!==kind)continue;
     const item=node("div",null,"story"),left=node("div"),copy=node("div",null,"copy"),right=node("div");
-    left.append(node("span",a.catalyst_type,"badge"),node("time",cnTime(n.published_at).slice(0,16)));
+    left.append(node("span",a?.catalyst_type||(n.publisher.includes("公告")?"公司公告":"公司新闻"),"badge"),node("time",cnTime(n.published_at).slice(0,16)));
     const h=node("h3");h.append(link(n.title,n.link));
-    copy.append(h,node("div",n.publisher+"　·　首次评分 "+cnTime(n.available_at).slice(0,16),"quiet"),node("div",a.reasoning,"reason"));
-    right.append(node("b",(score>0?"+":"")+score.toFixed(3),kind),bar(Math.abs(score),score>=0?1:3),
-      node("div","置信度 "+percent(a.confidence,1),"quiet"));
+    copy.append(h,node("div",n.publisher+(a?"　·　"+(n.model?"本机 INT8":"云端")+"首次评分 "+cnTime(n.available_at).slice(0,16):""),"quiet"));
+    if(a){
+      const score=a.sentiment_score;
+      copy.append(node("div",a.reasoning,"reason"));
+      right.append(node("b",(score>0?"+":"")+score.toFixed(3),kind),bar(Math.abs(score),score>=0?1:3),
+        node("div","置信度 "+percent(a.confidence,1),"quiet"));
+    }else right.append(node("span","待分析","quiet"));
     item.append(left,copy,right);list.append(item);
   }
   if(!list.children.length)list.append(node("p","暂无符合条件的新闻或公告。","note"));
 }
-$("filter").onchange=feed;
+async function fetchStories(symbol,refresh=false){
+  const item=catalog.byId.get(symbol);
+  if(!item)return;
+  await Analysis.read(item,refresh);
+  if(current===symbol&&page==="news"&&!fetching)newsTable();
+}
+$("scoreNow").onclick=()=>{
+  if(Analysis.active()){Analysis.stop();newsTable();return;}
+  const symbol=current,rows=Analysis.unscored(symbol,signalRows());
+  if(!rows.length){fetchStories(symbol,true);newsTable();return;}
+  Analysis.start(symbol,rows,()=>{
+    if(page==="news"&&!fetching)newsTable();
+    else if(current===symbol&&page==="lab"&&!Analysis.active())showParams();
+  });
+};
+$("filter").onchange=newsTable;
 $("lookback").onchange=digest;
 const lastSelected={cn:"600036",us:"AAPL"};
 const nyTime=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/New_York",dateStyle:"short",timeStyle:"medium"});
@@ -342,16 +412,18 @@ function switchStock(){
   if($("watch").dataset.market!==group){
     const list=Object.keys(Market.watchlist).filter(s=>Market.isUS(s)===us);
     $("watch").dataset.market=group;
-    $("symbol").replaceChildren(...list.map(s=>new Option(symbolName(s),s)));
     $("watch").replaceChildren(...list.map(s=>{
       const b=node("button");
-      b.dataset.symbol=s;b.onclick=()=>{if(current!==s)load(s)};
+      b.dataset.symbol=s;b.onclick=()=>{if(current!==s)select(s)};
       b.append(node("strong",us?s:Market.watchlist[s]),node("span"),node("small"));
       return b;
     }));
     $("watch").scrollLeft=0;
   }
-  $("symbol").value=current;
+  const item=catalog.byId.get(current);
+  $("company").textContent=Market.name(current);
+  $("company").title=item.name;
+  $("listing").textContent=item.exchange+" · "+current;
   for(const b of $("watch").children){
     const active=b.dataset.symbol===current;
     b.setAttribute("aria-pressed",active);
@@ -388,19 +460,33 @@ function paper(){
   const last=report?.samples.at(-1);
   const latest=source?.samples.at(-1);
   const eligible=last&&last.bar.closed_at===latest.bar.closed_at&&report.news_basis==="first_observed";
-  PaperDesk.render($("paper"),{symbol:current,name:Market.watchlist[current],currency:currency(),
+  PaperDesk.render($("paper"),{symbol:current,name:Market.name(current),currency:currency(),select,
     quotes:{...book},signal:eligible?{target:last.risk.target,asof:last.bar.closed_at,strategy:strategyLabels[report.strategy]}:null,
     refresh:async()=>{await refreshPrices(true)}});
 }
-async function refreshPrices(remount=false){
+function quoteSymbols(){
+  const symbols=[current];
+  if(location.hash!=="#paper")return symbols;
   try{
-    const received=await Market.quotes();
+    for(const s of PaperDesk.tracked(localStorage,currency())){
+      const item=catalog.byId.get(s);
+      if(item)symbols.push(Market.register({...item,name:StockSearch.pretty(item)}));
+    }
+  }catch{/* The paper desk reports storage errors independently. */}
+  return symbols;
+}
+async function refreshPrices(remount=false){
+  const version=generation;
+  try{
+    const received=await Market.quotes(quoteSymbols());
+    if(version!==generation)return;
     for(const q of Object.values(received))applyQuote(q);
     paintQuote();
     if(!received[current])throw Error("当前市场暂无更新");
     warning();
     if(remount&&page==="paper")paper();
   }catch(e){
+    if(version!==generation)return;
     warning("批量报价更新失败，已保留各标的最后一次成功报价。请核对报价时间。");
     if(remount)throw e;
   }
@@ -422,7 +508,7 @@ function render(reset=true){
   document.querySelector("h1").textContent=pages[page];
   $("subtitle").textContent=symbolName(current)+" · "+(usesReport?
     strategyLabels[report.strategy]+" · "+day(report.samples[0].bar.closed_at)+" 至 "+day(report.samples.at(-1).bar.closed_at):
-    page==="paper"?"个人模拟账本":"新闻与公司公告 · 北京时间");
+    page==="paper"?"个人模拟账本":"相似走势与新闻情绪 · 新闻时间按北京时间显示");
   $("replay").hidden=page!=="overview";$("last").hidden=true;
   $("toLab").hidden=page==="lab";$("download").hidden=page!=="lab";
   ({lab:laboratory,overview,news:feed,control:telemetry,paper})[page]();
@@ -434,10 +520,13 @@ async function localJSON(file){
 }
 async function load(symbol){
   const id=++generation,previousReport=report,old=source;
+  if(current!==symbol){$("filter").value="all";windowCount=0;
+    for(const b of $("ranges").children)b.setAttribute("aria-pressed",b.dataset.n==="0");}
   current=symbol;switchStock();fetching=true;stopReplay();warning();paintQuote();
   $("update").disabled=true;$("workspace").hidden=true;$("loading").hidden=false;
   $("loading").textContent="正在读取 "+symbolName(symbol)+" 的日线和资讯…";
-  const [daily,quotes,news,config]=await Promise.allSettled([Market.history(symbol),Market.quotes(),localJSON("news.json"),settings||localJSON("settings.json")]);
+  if(location.hash==="#news")fetchStories(symbol,true);
+  const [daily,quotes,news,config]=await Promise.allSettled([Market.history(symbol),Market.quotes(quoteSymbols()),index&&old?.symbol!==symbol?index:localJSON("news.json"),settings||localJSON("settings.json")]);
   if(id!==generation)return;
   const warnings=[];
   if(config.status==="fulfilled")settings=config.value;
@@ -476,16 +565,38 @@ async function load(symbol){
   paintQuote();warning(warnings.join(" "));fetching=false;$("update").disabled=false;
   render();
 }
-window.addEventListener("hashchange",()=>render());
-$("symbol").onchange=()=>load($("symbol").value);
+window.addEventListener("hashchange",()=>{
+  if(!catalog)return;
+  if(location.hash==="#paper"&&!fetching){load(current);return;}
+  render();
+});
 $("update").onclick=()=>load(current);
 for(const id of ["cn","us"])$(id).onclick=()=>{
-  if($(id).getAttribute("aria-pressed")!=="true")load(lastSelected[id]);
+  if(catalog&&$(id).getAttribute("aria-pressed")!=="true")select(lastSelected[id]);
 };
-load(current);
+async function initialize(){
+  $("update").disabled=true;
+  const defaults=savedWatch.map(symbol=>({symbol,name:Market.watchlist[symbol],exchange:
+    Market.isUS(symbol)?"NASDAQ":symbol.startsWith("6")?"SH":"SZ"}));
+  let stocks=[];
+  try{
+    const data=await localJSON("catalog.json");
+    if(!Array.isArray(data.stocks)||data.stocks.length<9000)throw Error("目录不完整");
+    stocks=data.stocks;
+  }catch{
+    $("catalogStatus").hidden=false;
+    $("catalogStatus").textContent="股票目录暂时无法加载，当前只显示快捷自选。请重新加载页面重试。";
+  }
+  catalog=StockSearch.directory([...stocks,...defaults]);
+  StockSearch.mount({catalog,current:()=>current,onSelect:select,hotlist:savedWatch});
+  const initial=new URL(location.href).searchParams.get("symbol")?.toUpperCase();
+  if(initial&&catalog.byId.has(initial))select(initial);
+  else load(current);
+}
+initialize();
 // Leave the ledger and the review form untouched while a user is editing orders.
 setInterval(()=>{
-  if(document.hidden||fetching||page==="paper")return;
+  if(!catalog||document.hidden||fetching||page==="paper")return;
   const now=new Date((Market.isUS(current)?nyTime.format(new Date()).replace(" ","T"):cnTime(new Date().toISOString()).replace(" ","T"))+"Z");
   const m=now.getUTCHours()*60+now.getUTCMinutes();
   if(now.getUTCDay()%6!==0&&(Market.isUS(current)?m>=565&&m<=970:(m>=565&&m<=695)||(m>=775&&m<=910)))refreshPrices();

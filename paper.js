@@ -249,6 +249,10 @@
     Object.assign(el,{type:"number",min,max:1e8,step,value,required:true});
     return el;
   }
+  function tracked(storage,currency){
+    const {ledger}=read(storage,currency);
+    return [...new Set([...Object.keys(holdings(ledger).positions),...pending(ledger).map(o=>o.symbol)])];
+  }
   function render(container,context){
     const {symbol,currency,quotes,name,signal,refresh}=context;
     const root=element("section",null,"desk");
@@ -385,7 +389,8 @@
         const mark=ledger.marks[sym];
         const available=p.quantity-(book.selling[sym]||0);
         const stale=!inspectQuote(ledger,quotes,sym,now).ok;
-        return [sym,p.quantity+" / "+available,money(p.cost/p.quantity,true),money(mark.price,true),
+        const selectStock=context.select&&sym!==symbol?button(sym,()=>context.select(sym),"link"):sym;
+        return [selectStock,p.quantity+" / "+available,money(p.cost/p.quantity,true),money(mark.price,true),
           money(p.value),pnl(round(p.value-p.cost)),(stale?"沿用 ":"")+dateText(mark.asof)];
       });
       const held=div("panel",div("row",element("h2","持仓"),element("small","浮动盈亏 "+money(book.unrealized))),
@@ -412,6 +417,6 @@
     }
     show();
   }
-  if(typeof window!=="undefined")window.PaperDesk=Object.freeze({render});
-  if(typeof module!=="undefined"&&module.exports)module.exports={account,advance,inspectQuote,order,holdings,cancel,pause,read,save,suggestion};
+  if(typeof window!=="undefined")window.PaperDesk=Object.freeze({render,tracked});
+  if(typeof module!=="undefined"&&module.exports)module.exports={account,advance,inspectQuote,order,holdings,cancel,pause,read,save,suggestion,tracked};
 })();

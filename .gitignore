@@ -8,3 +8,4 @@ __pycache__/
 dist/
 *.safetensors
 *.tmp
+ai/

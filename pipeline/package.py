@@ -11,6 +11,7 @@ def package(root: Path) -> None:
     target=root/'dist'
     target.mkdir(exist_ok=False)
     for name in ('index.html','app.js','engine.js','market.js','paper.js','plotly.js',
+                 'pattern.js','headlines.js','finbert.js','search.js','analysis.js','catalog.json',
                  'style.css','paper.css','mark.svg','settings.json','news.json'):
         src=root/name
         if not src.is_file() or src.is_symlink() or not src.stat().st_size:

@@ -1,0 +1,9 @@
+This application uses the Chinese FinBERT classifier by yiyanghkust.
+https://huggingface.co/yiyanghkust/finbert-tone-chinese
+Revision e91b1a3af10e1e8c9c03429d3cd7d5e9a1c8000d, Apache License 2.0.
+Vector converts the original checkpoints to an ONNX graph and quantizes
+its weights to int8 for in-browser inference. Scores may differ from the
+original float32 checkpoint. See Apache-2.0.txt.
+
+ONNX Runtime Web 1.22.0 by Microsoft Corporation.
+See ONNX-MIT.txt and ONNX-ThirdParty.txt.

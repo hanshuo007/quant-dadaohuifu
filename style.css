@@ -191,3 +191,92 @@ nav a[aria-current]:after{box-shadow:0 -3px 12px #c1f87435}
 @media(max-width:530px){.tape{gap:3px;align-items:flex-end;flex-direction:column;line-height:1.15}.tape span{font-size:12px}.pick select{width:165px}.provenance,.provenance small{font-size:11px}#digest{align-items:flex-start;gap:12px;flex-direction:column}.verdict{display:flex;width:100%;gap:10px;align-items:center;padding:0;border:none}.verdict strong{font-size:24px}.digestText{width:100%}nav{font-size:12px}.story time{font-size:11px}}
 @media(max-width:570px){.tape{justify-content:start;align-items:baseline;flex-direction:row;gap:9px}.tape strong{font-size:23px}}
 @media(max-width:360px){nav{font-size:11px}}
+/* A single combobox searches both markets, including a keyboard-first results list. */
+#searchBox{width:clamp(254px,23vw,340px);position:relative;min-width:0;z-index:8}
+#searchBox>svg{width:18px;height:18px;position:absolute;top:12px;left:13px;stroke:#b8c5d1;fill:none;stroke-width:1.8;stroke-linecap:round;pointer-events:none}
+#symbol{width:100%;margin:0;border-radius:10px;height:42px;padding:0 38px;background:#121519;color:#f8fafb;border:1px solid #394048;font-weight:500}
+#symbol:focus{background:#14181c;border-color:#a3d567;outline:3px solid #c1f87416}
+#symbol::placeholder{color:#afb7c4}
+#searchBox>kbd{position:absolute;right:11px;top:10px;background:#20242b;padding:0 6px;border:1px solid #353943;color:#bac2ce;font:13px/19px monospace;border-radius:5px;pointer-events:none}
+#finder{position:absolute;left:0;top:calc(100% + 8px);width:460px;max-width:85vw;background:#121518;border:1px solid #353c46;border-radius:13px;box-shadow:0 18px 58px #000a;overflow:hidden}
+#finder>.row{color:#acb5c3;font-size:12px;padding:12px 14px 10px;border-bottom:1px solid var(--line);background:#191d23}
+#matches{position:relative;max-height:min(50vh,408px);overflow:auto;overscroll-behavior:contain;padding:5px;scrollbar-width:thin}
+.found{display:grid;grid-template-columns:76px 1fr auto;align-items:center;padding:10px;gap:8px;border-radius:7px;cursor:pointer;color:#eff3f6}
+.found strong{font-size:14px}.found b{font-weight:500}
+.foundName{display:grid;min-width:0;gap:3px}
+.foundName>*{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.foundName small,.noResult{color:var(--muted);font-size:12px}
+.found>.cn,.found>.us{padding:2px 6px;border-radius:4px;color:#7abfff;background:#162a3b;font-weight:600;font-size:11px}
+.found>.us{color:#c9adff;background:#281f3f}
+.found:hover{background:#1d2228}
+.found[aria-selected=true]{background:#242f20}
+.found[aria-selected=true] strong{color:var(--primary)}
+.noResult{padding:20px 9px;text-align:center}
+.identity{min-width:98px;max-width:175px}
+.identity b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.identity small{font-size:12px;color:var(--muted);display:block;white-space:nowrap}
+.tape{padding-left:18px;white-space:nowrap}
+#catalogStatus{background:#322619;color:#ffd194;padding:10px;margin-bottom:12px}
+.analysisAction{display:flex;align-items:center;justify-content:space-between;gap:14px;background:#171b21;margin:16px 0;padding:15px 17px;border-radius:11px}
+.analysisAction strong{font-weight:550}
+.comparison,.sampleGrid{display:grid;gap:10px}
+.comparison{grid-template-columns:repeat(4,1fr);margin:19px 0}
+.comparison>div{border-left:1px solid var(--line);padding:1px 0 1px 22px}
+.comparison>div:first-child{border:none;padding-left:0}
+.comparison strong{display:block;font-size:26px;letter-spacing:-.6px}
+.violet{color:#bb99ff}
+.sampleGrid{grid-template-columns:repeat(5,1fr)}
+.sampleGrid .pair{background:#1b1f26;padding:10px;border-radius:7px;gap:4px;flex-wrap:wrap}
+#hybridInfo a{color:var(--primary);display:inline-block;margin:4px 0 12px}
+#hybridInfo label{display:block}
+#patterns summary{font-size:13px;color:#c6d2e3}
+#newsStatus{overflow-wrap:anywhere}
+#news h3 a{overflow-wrap:anywhere}
+@media(max-width:1240px){
+  .ticker{display:grid;grid-template-columns:auto minmax(110px,1fr) auto auto;gap:12px 18px}
+  .ticker .pick{grid-column:1/2}.ticker .identity{grid-column:2}
+  .ticker .tape{grid-column:3}.ticker #update{grid-column:4;grid-row:1}
+  .ticker .provenance{grid-column:1/-1;grid-row:2;flex-direction:row;gap:8px;margin-left:0;justify-content:end;font-size:12px;color:var(--muted)}
+  .sampleGrid{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-width:970px){
+  .ticker{grid-template-columns:minmax(0,1fr) auto auto;gap:12px}
+  .ticker .pick{grid-column:1/-1}.pick #searchBox{width:auto;flex:1}
+  .ticker .identity{grid-column:1;grid-row:2;min-width:0;max-width:none}
+  .ticker .tape{grid-column:2;grid-row:2;align-items:baseline;border:0;padding:0}
+  .ticker #update{grid-column:3;grid-row:2}
+  .ticker .provenance{grid-row:3;justify-content:start}
+  #finder{max-width:100%}
+  .comparison{grid-template-columns:repeat(2,1fr);gap:12px}
+  .comparison>div{padding:0;border:none}
+  .sampleGrid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:640px){
+  .ticker{gap:10px 8px}
+  .ticker .pick{position:relative;gap:7px;z-index:8}
+  .pick #searchBox{position:static}
+  #searchBox>svg{left:130px}
+  #searchBox>kbd{display:none}
+  #finder{width:100%}
+  #matches{max-height:min(44dvh,340px)}
+  #symbol{padding:0 5px 0 33px;font-size:16px}
+  #symbol::placeholder{font-size:13px}
+  .found{grid-template-columns:63px 1fr auto;gap:6px}
+  .found strong{font-size:13px}
+  .ticker .tape{gap:5px;flex-wrap:wrap;align-items:end;flex-direction:column;line-height:1.05}
+  .tape strong{font-size:20px}.tape span{font-size:12px}
+  .ticker .provenance{font-size:11px;gap:0 7px;flex-wrap:wrap}
+  .identity b{font-size:15px}.identity small{font-size:11px}
+  #update{width:39px;height:39px;font-size:0;gap:0;padding:0}#update svg{width:18px;height:18px}
+  .analysisAction{align-items:stretch;flex-direction:column;padding:12px}
+  .comparison strong{font-size:21px}.comparison .quiet{font-size:11px}
+  .sampleGrid .pair{flex-direction:column;align-items:start}
+  .sampleGrid{gap:5px}
+  #patterns summary{font-size:12px}
+  #searchCount{white-space:nowrap}
+}
+@media(max-width:370px){
+  .markets button{width:42px;font-size:12px}
+  #searchBox>svg{left:108px}
+  .tape strong{font-size:17px}.identity b{font-size:14px}
+}
