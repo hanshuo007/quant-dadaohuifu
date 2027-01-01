@@ -201,7 +201,9 @@ kbd {
 .provenance { margin-left: auto; color: var(--muted); font-size: 11px; gap: 7px; }
 .tools { gap: 6px; }
 .tools button, .tools a { height: 24px; padding: 0 10px; }
-#workspace>section { scroll-margin-top: 180px; }
+/* Re-selecting the current hash uses native anchor scrolling. Keep the full header visible
+   even when the quote, source and actions have wrapped onto several mobile rows. */
+#workspace>section { scroll-margin-top: 100vh; }
 .cards,.comparison {
   display: grid; grid-template-columns: repeat(4,minmax(0,1fr));
   border-bottom: 1px solid var(--line); background: var(--panel);
