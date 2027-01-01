@@ -65,6 +65,8 @@ test("first-observed news is eligible exactly at close and expires 72h after pub
   const exact=replay(source);
   assert.deepEqual(exact.samples.map(s=>s.sentiment),[0,0,0,-0.9,-0.9]);
   assert.equal(exact.signals.length,1);
+  article.available_at="2026-12-24T07:00:00.000001Z";
+  assert.equal(replay(source).samples[3].sentiment,0);
   article.available_at="2026-12-24T07:00:00.001Z";
   const late=replay(source);
   assert.deepEqual(late.samples.map(s=>s.sentiment),[0,0,0,0,-0.9]);

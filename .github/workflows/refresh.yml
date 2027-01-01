@@ -1,0 +1,61 @@
+name: Vector news and Pages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    # UTC. Collect four times a day, including weekends and company filings.
+    - cron: '19 1,5,9,13 * * *'
+permissions: {}
+concurrency:
+  group: vector-quant-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    permissions:
+      contents: read
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+      FINBERT_MODEL_PATH: .cache/finbert
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: .cache/finbert
+          key: finbert-zh-e91b1a3af10e1e8c9c03429d3cd7d5e9a1c8000d
+      - run: node --test tests/*.test.cjs
+      - name: Fetch news and run the pinned FinBERT classifier
+        run: python -m pipeline.build --model-dir .cache/finbert --merge-live
+      - run: python -m pytest -q
+      - run: python -m pipeline.package
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Publish only the quant site
+        id: deployment
+        uses: actions/deploy-pages@v4
